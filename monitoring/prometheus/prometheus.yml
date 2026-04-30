@@ -1,0 +1,48 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # UEIP API metrics
+  - job_name: ueip-api
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - api:8000
+
+  # PostgreSQL metrics via postgres_exporter
+  - job_name: postgres
+    static_configs:
+      - targets:
+          - postgres-exporter:9187
+
+  # Kafka metrics via JMX exporter
+  - job_name: kafka
+    static_configs:
+      - targets:
+          - kafka-jmx-exporter:7071
+
+  # Node/system metrics
+  - job_name: node
+    static_configs:
+      - targets:
+          - node-exporter:9100
+
+  # Airflow metrics
+  - job_name: ueip-airflow
+    metrics_path: /health
+    static_configs:
+      - targets:
+          - airflow-webserver:8080
+
+  # MLflow metrics
+  - job_name: ueip-mlflow
+    static_configs:
+      - targets:
+          - mlflow:5000
+
+  # Redis metrics (if redis_exporter is deployed)
+  - job_name: redis
+    static_configs:
+      - targets:
+          - redis-exporter:9121

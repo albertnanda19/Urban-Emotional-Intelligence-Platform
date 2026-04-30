@@ -1,0 +1,19 @@
+sentiment:
+  trainer: "transformers"
+  checkpoint_dir: "data/models/sentiment"
+  learning_rate: 2.0e-5
+  epochs: 3
+  train_batch_size: 16
+  eval_batch_size: 32
+
+topic_model:
+  output_dir: "data/models/topic"
+  embedding_batch_size: 64
+  calculate_probabilities: true
+
+prediction:
+  trainer: "pytorch-forecasting"
+  checkpoint_dir: "data/models/prediction"
+  max_epochs: 20
+  batch_size: 64
+  learning_rate: 1.0e-3

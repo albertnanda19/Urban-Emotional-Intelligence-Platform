@@ -1,0 +1,63 @@
+name: CD
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GHCR_TOKEN }}
+      - name: Extract metadata
+        id: meta
+        run: echo "sha_short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - name: Build and push API image
+        uses: docker/build-push-action@v5
+        with:
+          context: ueip
+          file: ueip/docker/Dockerfile.api
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}/ueip-api:latest
+            ghcr.io/${{ github.repository }}/ueip-api:${{ steps.meta.outputs.sha_short }}
+      - name: Build and push Airflow image
+        uses: docker/build-push-action@v5
+        with:
+          context: ueip
+          file: ueip/docker/Dockerfile.airflow
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}/ueip-airflow:latest
+            ghcr.io/${{ github.repository }}/ueip-airflow:${{ steps.meta.outputs.sha_short }}
+      - name: Build and push Dashboard image
+        uses: docker/build-push-action@v5
+        with:
+          context: ueip
+          file: ueip/docker/Dockerfile.dashboard
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}/ueip-dashboard:latest
+            ghcr.io/${{ github.repository }}/ueip-dashboard:${{ steps.meta.outputs.sha_short }}
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build-and-push
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure kubeconfig
+        run: |
+          mkdir -p "$HOME/.kube"
+          echo "${{ secrets.KUBECONFIG }}" > "$HOME/.kube/config"
+      - name: Deploy manifests
+        run: kubectl apply -f ueip/k8s/

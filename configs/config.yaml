@@ -1,0 +1,97 @@
+project:
+  name: "Urban Emotional Intelligence Platform"
+  version: "1.0.0"
+  city: "Jakarta"
+  timezone: "Asia/Jakarta"
+  city_coordinates:
+    lat: -6.2088
+    lon: 106.8456
+    radius_km: 50
+
+database:
+  postgres:
+    host: "${POSTGRES_HOST}"
+    port: 5432
+    database: "${POSTGRES_DB}"
+    user: "${POSTGRES_USER}"
+    password: "${POSTGRES_PASSWORD}"
+    pool_size: 10
+    max_overflow: 20
+  timescaledb:
+    chunk_interval: "1 day"
+    retention_policy: "90 days"
+  redis:
+    host: "${REDIS_HOST}"
+    port: 6379
+    db: 0
+    ttl_seconds: 300
+
+data_sources:
+  twitter:
+    max_tweets_per_hour: 50000
+    languages: ["id", "en"]
+    keywords: ["jakarta", "macet", "banjir", "panas", "krl", "transjakarta", "bbm", "listrik mati"]
+    geo_radius: "50km"
+  weather:
+    provider: "openweathermap"
+    update_interval_minutes: 30
+    metrics: ["temp", "humidity", "wind_speed", "aqi", "uv_index", "feels_like", "pressure"]
+  traffic:
+    provider: "tomtom"
+    grid_resolution: "kelurahan"
+    update_interval_minutes: 15
+    congestion_threshold: 0.7
+  news:
+    max_articles_per_hour: 500
+    sources: ["kompas", "detik", "tribun", "tempo", "cnnindonesia"]
+    lookback_hours: 24
+
+nlp:
+  sentiment:
+    model_name: "indolem/indobert-base-uncased"
+    fine_tuned_model_path: "models/sentiment/indobert-sentiment-v1"
+    batch_size: 32
+    max_length: 128
+    emotion_labels: ["joy", "sadness", "anger", "fear", "frustration", "anxiety", "neutral"]
+    confidence_threshold: 0.65
+  topic_model:
+    model_name: "BERTopic"
+    embedding_model: "paraphrase-multilingual-MiniLM-L12-v2"
+    min_topic_size: 10
+    n_topics: 20
+    update_interval_hours: 6
+
+fusion:
+  weights:
+    social_media: 0.35
+    weather: 0.15
+    traffic: 0.25
+    news: 0.15
+    events: 0.10
+  mood_dimensions: ["anxiety", "joy", "frustration", "fatigue", "anger"]
+  score_range: [0, 100]
+  smoothing_window_hours: 2
+
+prediction:
+  model: "TemporalFusionTransformer"
+  horizon_hours: 72
+  lookback_hours: 168
+  update_frequency_hours: 1
+  features:
+    time_varying_known: ["hour_of_day", "day_of_week", "is_holiday", "weather_temp", "weather_aqi"]
+    time_varying_unknown: ["mood_score", "tweet_volume", "congestion_index", "news_sentiment"]
+    static_categoricals: ["district_id", "day_type"]
+
+mlflow:
+  tracking_uri: "${MLFLOW_TRACKING_URI}"
+  experiment_name: "ueip-city-mood"
+  artifact_location: "s3://ueip-artifacts"
+
+monitoring:
+  drift_detection:
+    reference_window_days: 7
+    test_window_hours: 24
+    alert_threshold: 0.15
+  performance:
+    mae_alert_threshold: 0.20
+    retrain_trigger_mae: 0.25

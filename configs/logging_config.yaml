@@ -1,0 +1,33 @@
+version: 1
+disable_existing_loggers: false
+handlers:
+  console:
+    sink: "sys.stdout"
+    level: "INFO"
+    colorize: true
+    format: "{time:YYYY-MM-DD HH:mm:ss} | {level} | {name}:{function}:{line} | {message}"
+  file:
+    sink: "logs/ueip_{time}.log"
+    level: "DEBUG"
+    rotation: "100 MB"
+    retention: "30 days"
+    compression: "gz"
+    enqueue: true
+    serialize: false
+    format: "{time:YYYY-MM-DD HH:mm:ss} | {level} | {name}:{function}:{line} | {message}"
+  json_file:
+    sink: "logs/errors_{time}.json"
+    level: "WARNING"
+    rotation: "100 MB"
+    retention: "30 days"
+    compression: "gz"
+    enqueue: true
+    serialize: true
+loggers:
+  ueip:
+    handlers:
+      - console
+      - file
+      - json_file
+    level: "DEBUG"
+    propagate: false

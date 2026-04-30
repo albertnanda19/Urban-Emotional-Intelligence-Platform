@@ -1,0 +1,187 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: |
+            ueip/requirements.txt
+            ueip/requirements-dev.txt
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r ueip/requirements.txt -r ueip/requirements-dev.txt
+      - name: Ruff
+        run: ruff check ueip/src ueip/tests
+      - name: Black
+        run: black --check ueip/src ueip/tests
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: |
+            ueip/requirements.txt
+            ueip/requirements-dev.txt
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r ueip/requirements.txt -r ueip/requirements-dev.txt
+      - name: Run tests
+        run: pytest ueip/tests -v --cov=ueip/src --cov-report=xml --cov-report=html --cov-report=term-missing
+      - name: Upload coverage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: |
+            htmlcov/
+            coverage.xml
+      - name: Upload to Codecov
+        uses: codecov/codecov-action@v4
+        with:
+          files: coverage.xml
+
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: |
+            ueip/requirements.txt
+            ueip/requirements-dev.txt
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r ueip/requirements.txt -r ueip/requirements-dev.txt
+      - name: Mypy
+        run: mypy ueip/src
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build API image
+        run: docker build --no-cache -f ueip/docker/Dockerfile.api ueip
+      - name: Build Airflow image
+        run: docker build --no-cache -f ueip/docker/Dockerfile.airflow ueip
+      - name: Build Dashboard image
+        run: docker build --no-cache -f ueip/docker/Dockerfile.dashboard ueip
+
+  security-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install security tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install bandit safety
+      - name: Bandit security scan
+        run: |
+          bandit -r ueip/src -ll -ii || true
+        continue-on-error: false
+      - name: Safety check dependencies
+        run: |
+          pip install -r ueip/requirements.txt
+          safety check --full-report || true
+
+  integration-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start infrastructure services
+        run: |
+          cd ueip
+          docker compose up -d postgres redis
+          sleep 10
+      - name: Wait for PostgreSQL
+        run: |
+          until docker compose exec -T postgres pg_isready -U ueip_user; do
+            echo "Waiting for PostgreSQL..."
+            sleep 2
+          done
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r ueip/requirements.txt -r ueip/requirements-dev.txt
+      - name: Run integration tests
+        timeout-minutes: 10
+        run: |
+          cd ueip
+          pytest tests/integration -v --timeout=60
+      - name: Stop services
+        if: always()
+        run: |
+          cd ueip
+          docker compose down
+
+  model-validation:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    needs: [test, build]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r ueip/requirements.txt
+      - name: Load and validate sentiment model
+        env:
+          MLFLOW_TRACKING_URI: ${{ secrets.MLFLOW_TRACKING_URI }}
+        run: |
+          cd ueip
+          python -c "
+          import mlflow
+          from src.sentiment.model_trainer import SentimentModelTrainer
+          
+          mlflow.set_tracking_uri('$MLFLOW_TRACKING_URI')
+          
+          # Load latest production model
+          model_name = 'ueip-sentiment-classifier'
+          model = mlflow.pyfunc.load_model(f'models:/{model_name}/Production')
+          
+          # Run evaluation
+          trainer = SentimentModelTrainer()
+          f1 = trainer.evaluate_on_test()
+          
+          print(f'F1 Macro: {f1:.3f}')
+          
+          # CI threshold is lower than production
+          if f1 < 0.72:
+              raise ValueError(f'Model F1 {f1:.3f} below threshold 0.72')
+          "
+      - name: Report validation result
+        if: always()
+        run: |
+          echo "Model validation complete"

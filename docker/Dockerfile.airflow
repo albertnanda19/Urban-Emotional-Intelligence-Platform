@@ -1,0 +1,15 @@
+FROM apache/airflow:2.8.0-python3.11
+
+USER root
+RUN apt-get update             && apt-get install -y --no-install-recommends build-essential libpq-dev             && rm -rf /var/lib/apt/lists/*
+USER airflow
+
+WORKDIR /opt/airflow
+
+COPY requirements.txt /requirements.txt
+RUN pip install --no-cache-dir -r /requirements.txt
+
+COPY airflow/dags /opt/airflow/dags
+COPY airflow/plugins /opt/airflow/plugins
+COPY src /opt/airflow/src
+COPY configs /opt/airflow/configs

@@ -1,0 +1,73 @@
+version: '3.9'
+
+services:
+  api:
+    command: uvicorn src.api.main:app --reload --host 0.0.0.0 --port 8000
+    volumes:
+      - ./src:/app/src
+      - ./configs:/app/configs
+    environment:
+      APP_ENV: development
+      LOG_LEVEL: DEBUG
+
+  dashboard:
+    volumes:
+      - ./src:/app/src
+      - ./configs:/app/configs
+    environment:
+      STREAMLIT_SERVER_RUN_ON_SAVE: "true"
+
+  airflow-webserver:
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./src:/opt/airflow/src
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+
+  airflow-scheduler:
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./src:/opt/airflow/src
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+
+  postgres:
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+
+  redis:
+    deploy:
+      resources:
+        limits:
+          cpus: '0.50'
+          memory: 512M
+
+  kafka:
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+
+  pgadmin:
+    image: dpage/pgadmin4:8.2
+    env_file:
+      - .env
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@ueip.local
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "5050:80"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost/misc/ping || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    networks:
+      - ueip-network
