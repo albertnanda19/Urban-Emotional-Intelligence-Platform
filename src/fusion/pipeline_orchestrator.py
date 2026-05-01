@@ -474,7 +474,7 @@ class FusionPipelineOrchestrator:
 
             # Check for existing record
             stmt = select(MoodScoreModel).where(
-                MoodScoreModel.computed_at == mood_score.hour
+                MoodScoreModel.scored_at == mood_score.hour
             )
             result = await session.execute(stmt)
             existing = result.scalar_one_or_none()
@@ -724,13 +724,13 @@ class FusionPipelineOrchestrator:
             from sqlalchemy import select, desc
             from src.database.models import MoodScore as MoodScoreModel
 
-            stmt = select(MoodScoreModel).order_by(desc(MoodScoreModel.computed_at)).limit(1)
+            stmt = select(MoodScoreModel).order_by(desc(MoodScoreModel.scored_at)).limit(1)
             result = await session.execute(stmt)
             model = result.scalar_one_or_none()
 
             if model:
                 return MoodScoreData(
-                    hour=model.computed_at,
+                    hour=model.scored_at,
                     overall_score=model.overall_score,
                     anxiety_score=model.anxiety_score,
                     joy_score=model.joy_score,

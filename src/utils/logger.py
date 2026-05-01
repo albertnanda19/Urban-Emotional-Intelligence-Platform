@@ -42,17 +42,19 @@ def setup_logging(level: str = "INFO") -> None:
         sink = handler.get("sink")
         if sink == "sys.stdout":
             sink = sys.stdout
-        logger.add(
-            sink,
-            level=handler.get("level", level),
-            colorize=bool(handler.get("colorize", False)),
-            format=handler.get("format"),
-            rotation=handler.get("rotation"),
-            retention=handler.get("retention"),
-            compression=handler.get("compression"),
-            enqueue=bool(handler.get("enqueue", False)),
-            serialize=bool(handler.get("serialize", False)),
-        )
+        default_format = "<green>{time:YYYY-MM-DD HH:mm:ss}</green> | <level>{level: <8}</level> | <cyan>{name}</cyan>:<cyan>{function}</cyan>:<cyan>{line}</cyan> - <level>{message}</level>"
+        kwargs = {
+            "level": handler.get("level", level),
+            "colorize": bool(handler.get("colorize", False)),
+            "format": handler.get("format") or default_format,
+            "enqueue": bool(handler.get("enqueue", False)),
+            "serialize": bool(handler.get("serialize", False)),
+        }
+        if sink != sys.stdout:
+            kwargs["rotation"] = handler.get("rotation")
+            kwargs["retention"] = handler.get("retention")
+            kwargs["compression"] = handler.get("compression")
+        logger.add(sink, **kwargs)
 
     logging.basicConfig(handlers=[InterceptHandler()], level=0, force=True)
     for logger_name in logging.root.manager.loggerDict:

@@ -208,12 +208,12 @@ def generate_mood_pattern(hour: int, day_of_week: int, is_holiday: bool,
     overall = max(10, min(90, (valence + 50) + np.random.normal(0, 2)))
     
     return {
-        "overall_score": round(overall, 2),
-        "anxiety_score": round(base["anxiety"], 2),
-        "joy_score": round(base["joy"], 2),
-        "frustration_score": round(base["frustration"], 2),
-        "fatigue_score": round(base["fatigue"], 2),
-        "anger_score": round(base["anger"], 2),
+        "overall_score": float(round(overall, 2)),
+        "anxiety_score": float(round(base["anxiety"], 2)),
+        "joy_score": float(round(base["joy"], 2)),
+        "frustration_score": float(round(base["frustration"], 2)),
+        "fatigue_score": float(round(base["fatigue"], 2)),
+        "anger_score": float(round(base["anger"], 2)),
     }
 
 def generate_weather_data(conn):
@@ -261,9 +261,9 @@ def generate_weather_data(conn):
         visibility = int(max(1000, min(10000, np.random.normal(7000, 2000))))
         
         weather_records.append((
-            str(uuid.uuid4()), current_time, temp, feels_like, humidity, wind_speed,
-            int(np.random.uniform(0, 360)), pressure, visibility, aqi, aqi_cat, uv_index,
-            int(np.random.choice([800, 801, 802, 500, 501])), "Partly cloudy" if aqi < 150 else "Hazy", precip,
+            str(uuid.uuid4()), current_time, float(temp), float(feels_like), float(humidity), float(wind_speed),
+            int(np.random.uniform(0, 360)), float(pressure), int(visibility), int(aqi), aqi_cat, float(uv_index),
+            int(np.random.choice([800, 801, 802, 500, 501])), "Partly cloudy" if aqi < 150 else "Hazy", float(precip),
             json.dumps({"raw": "synthetic"})
         ))
         
@@ -419,7 +419,7 @@ def generate_tweets_and_sentiment(conn):
                 INSERT INTO raw_tweets (id, tweet_id, text, cleaned_text, author_id, author_location,
                  lat, lon, language, retweet_count, like_count, reply_count, collected_at, created_at,
                  keywords_matched, raw_json)
-                VALUES %s ON CONFLICT (tweet_id) DO NOTHING
+                VALUES %s ON CONFLICT (tweet_id, collected_at) DO NOTHING
             """, tweet_records)
             execute_values(cur, """
                 INSERT INTO sentiment_results (id, source_type, source_id, analyzed_at, emotion_label,
@@ -437,7 +437,7 @@ def generate_tweets_and_sentiment(conn):
             INSERT INTO raw_tweets (id, tweet_id, text, cleaned_text, author_id, author_location,
              lat, lon, language, retweet_count, like_count, reply_count, collected_at, created_at,
              keywords_matched, raw_json)
-            VALUES %s ON CONFLICT (tweet_id) DO NOTHING
+            VALUES %s ON CONFLICT (tweet_id, collected_at) DO NOTHING
         """, tweet_records)
         execute_values(cur, """
             INSERT INTO sentiment_results (id, source_type, source_id, analyzed_at, emotion_label,
@@ -500,7 +500,7 @@ def generate_news_data(conn):
         execute_values(cur, """
             INSERT INTO news_articles (id, article_id, title, description, content, url, source_name,
              source_domain, author, published_at, collected_at, category, keywords, raw_json)
-            VALUES %s ON CONFLICT (article_id) DO NOTHING
+            VALUES %s ON CONFLICT (article_id, published_at) DO NOTHING
         """, news_records)
         execute_values(cur, """
             INSERT INTO sentiment_results (id, source_type, source_id, analyzed_at, emotion_label,
@@ -690,8 +690,10 @@ def generate_predictions(conn):
             
             pred_records.append((
                 str(uuid.uuid4()), current_pred_time, target_hour, horizon,
-                round(prediction, 2), round(lower, 2), round(upper, 2),
-                round(lower, 2), round(upper, 2), actual_score, mae,
+                float(round(prediction, 2)), float(round(lower, 2)), float(round(upper, 2)),
+                float(round(lower, 2)), float(round(upper, 2)),
+                float(actual_score) if actual_score else None,
+                float(mae) if mae else None,
                 "tft-v1-synthetic", json.dumps({"confidence": 0.8})
             ))
         

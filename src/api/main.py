@@ -12,7 +12,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
-from prometheus_client import CONTENT_TYPE_LATEST, generate_latest, make_wsgi_app
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest, make_wsgi_app, REGISTRY
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import Response
 
@@ -28,6 +28,17 @@ from src.utils.logger import get_logger, setup_logging
 setup_logging()
 LOGGER = get_logger(__name__)
 
+# Define Prometheus metrics at module level
+HTTP_REQUESTS_TOTAL = Counter(
+    "ueip_http_requests_total",
+    "Total HTTP requests",
+    ["method", "path", "status_code"],
+)
+HTTP_REQUEST_DURATION_SECONDS = Histogram(
+    "ueip_http_request_duration_seconds",
+    "HTTP request duration",
+    ["method", "path"],
+)
 
 class RequestLoggingMiddleware(BaseHTTPMiddleware):
     """Log all requests with timing information."""
@@ -81,20 +92,6 @@ class PrometheusMiddleware(BaseHTTPMiddleware):
         self.request_duration = 0.0
 
     async def dispatch(self, request: Request, call_next: Any) -> Response:
-        from prometheus_client import Counter, Histogram
-
-        # Define metrics
-        http_requests_total = Counter(
-            "ueip_http_requests_total",
-            "Total HTTP requests",
-            ["method", "path", "status_code"],
-        )
-        http_request_duration_seconds = Histogram(
-            "ueip_http_request_duration_seconds",
-            "HTTP request duration",
-            ["method", "path"],
-        )
-
         start_time = time.time()
 
         response = await call_next(request)
@@ -102,15 +99,14 @@ class PrometheusMiddleware(BaseHTTPMiddleware):
         duration = time.time() - start_time
 
         # Update metrics
-        http_requests_total.labels(
+        HTTP_REQUESTS_TOTAL.labels(
             method=request.method,
             path=request.url.path,
             status_code=str(response.status_code),
         ).inc()
 
-        http_request_duration_seconds.labels(
-            method=request.method,
-            path=request.url.path,
+        HTTP_REQUEST_DURATION_SECONDS.labels(
+            method=request.method, path=request.url.path
         ).observe(duration)
 
         return response

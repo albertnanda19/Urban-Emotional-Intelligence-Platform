@@ -66,10 +66,10 @@ async def _get_latest_mood_age() -> int | None:
         db_manager = get_database_manager()
         from src.database.models import MoodScore
         async with db_manager.get_db_session() as session:
-            result = await session.execute(select(MoodScore).order_by(MoodScore.computed_at.desc()).limit(1))
+            result = await session.execute(select(MoodScore).order_by(MoodScore.scored_at.desc()).limit(1))
             mood = result.scalar_one_or_none()
             if mood:
-                age = (datetime.now(timezone.utc) - mood.computed_at).total_seconds() / 60
+                age = (datetime.now(timezone.utc) - mood.scored_at).total_seconds() / 60
                 return int(age)
     except Exception:
         pass

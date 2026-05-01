@@ -15,6 +15,7 @@ from sqlalchemy import (
     PrimaryKeyConstraint,
     String,
     Text,
+    UniqueConstraint,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -35,12 +36,19 @@ class RawTweet(Base):
 
     __tablename__ = "raw_tweets"
 
+    __table_args__ = (
+        PrimaryKeyConstraint("id", "collected_at", name="pk_raw_tweets"),
+        UniqueConstraint("tweet_id", "collected_at", name="uq_raw_tweets_tweet_id_collected_at"),
+        Index("ix_raw_tweets_collected_at_brin", "collected_at", postgresql_using="brin"),
+        Index("ix_raw_tweets_raw_json_gin", "raw_json", postgresql_using="gin"),
+    )
+
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         primary_key=True,
         server_default=text("gen_random_uuid()"),
     )
-    tweet_id: Mapped[str] = mapped_column(String(30), unique=True, nullable=False)
+    tweet_id: Mapped[str] = mapped_column(String(30), nullable=False)
     text: Mapped[str] = mapped_column(Text, nullable=False)
     cleaned_text: Mapped[str | None] = mapped_column(Text)
     author_id: Mapped[str | None] = mapped_column(String(30))
@@ -86,8 +94,18 @@ class WeatherReading(Base):
 
     __tablename__ = "weather_readings"
 
+    __table_args__ = (
+        PrimaryKeyConstraint("id", "recorded_at", name="pk_weather_readings"),
+        Index(
+            "ix_weather_readings_recorded_at_brin",
+            "recorded_at",
+            postgresql_using="brin",
+        ),
+        Index("ix_weather_readings_raw_json_gin", "raw_json", postgresql_using="gin"),
+    )
+
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, primary_key=True)
     temp_celsius: Mapped[Decimal | None] = mapped_column(DECIMAL(5, 2))
     feels_like_celsius: Mapped[Decimal | None] = mapped_column(DECIMAL(5, 2))
     humidity_pct: Mapped[Decimal | None] = mapped_column(DECIMAL(5, 2))
@@ -107,23 +125,25 @@ class WeatherReading(Base):
     )
     raw_json: Mapped[dict[str, object] | None] = mapped_column(JSONB)
 
-    __table_args__ = (
-        Index(
-            "ix_weather_readings_recorded_at_brin",
-            "recorded_at",
-            postgresql_using="brin",
-        ),
-        Index("ix_weather_readings_raw_json_gin", "raw_json", postgresql_using="gin"),
-    )
-
 
 class TrafficReading(Base):
     """Store TomTom traffic readings for Jakarta districts."""
 
     __tablename__ = "traffic_readings"
 
+    __table_args__ = (
+        PrimaryKeyConstraint("id", "recorded_at", name="pk_traffic_readings"),
+        Index(
+            "ix_traffic_readings_recorded_at_brin",
+            "recorded_at",
+            postgresql_using="brin",
+        ),
+        Index("ix_traffic_readings_district_id", "district_id"),
+        Index("ix_traffic_readings_raw_json_gin", "raw_json", postgresql_using="gin"),
+    )
+
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, primary_key=True)
     district_id: Mapped[str] = mapped_column(String(50), nullable=False)
     district_name: Mapped[str | None] = mapped_column(String(100))
     congestion_index: Mapped[Decimal | None] = mapped_column(DECIMAL(5, 4))
@@ -135,38 +155,15 @@ class TrafficReading(Base):
     lon: Mapped[Decimal | None] = mapped_column(DECIMAL(10, 7))
     raw_json: Mapped[dict[str, object] | None] = mapped_column(JSONB)
 
-    __table_args__ = (
-        Index(
-            "ix_traffic_readings_recorded_at_brin",
-            "recorded_at",
-            postgresql_using="brin",
-        ),
-        Index("ix_traffic_readings_district_id", "district_id"),
-        Index("ix_traffic_readings_raw_json_gin", "raw_json", postgresql_using="gin"),
-    )
-
 
 class NewsArticle(Base):
     """Store news articles relevant to Jakarta mood indicators."""
 
     __tablename__ = "news_articles"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    article_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
-    title: Mapped[str] = mapped_column(Text, nullable=False)
-    description: Mapped[str | None] = mapped_column(Text)
-    content: Mapped[str | None] = mapped_column(Text)
-    url: Mapped[str | None] = mapped_column(Text)
-    source_name: Mapped[str | None] = mapped_column(String(100))
-    source_domain: Mapped[str | None] = mapped_column(String(100))
-    author: Mapped[str | None] = mapped_column(String(255))
-    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
-    collected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    category: Mapped[str | None] = mapped_column(String(50))
-    keywords: Mapped[list[str] | None] = mapped_column(ARRAY(String()))
-    raw_json: Mapped[dict[str, object] | None] = mapped_column(JSONB)
-
     __table_args__ = (
+        PrimaryKeyConstraint("id", "published_at", name="pk_news_articles"),
+        UniqueConstraint("article_id", "published_at", name="uq_news_articles_article_id_published_at"),
         Index(
             "ix_news_articles_published_at_brin",
             "published_at",
@@ -174,6 +171,21 @@ class NewsArticle(Base):
         ),
         Index("ix_news_articles_raw_json_gin", "raw_json", postgresql_using="gin"),
     )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    article_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    content: Mapped[str | None] = mapped_column(Text)
+    url: Mapped[str | None] = mapped_column(Text)
+    source_name: Mapped[str | None] = mapped_column(String(100))
+    source_domain: Mapped[str | None] = mapped_column(String(100))
+    author: Mapped[str | None] = mapped_column(String(255))
+    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, primary_key=True)
+    collected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    category: Mapped[str | None] = mapped_column(String(50))
+    keywords: Mapped[list[str] | None] = mapped_column(ARRAY(String()))
+    raw_json: Mapped[dict[str, object] | None] = mapped_column(JSONB)
 
 
 class CityEvent(Base):
@@ -311,6 +323,8 @@ class MoodPrediction(Base):
     predicted_frustration: Mapped[Decimal | None] = mapped_column(DECIMAL(5, 2))
     confidence_lower: Mapped[Decimal | None] = mapped_column(DECIMAL(5, 2))
     confidence_upper: Mapped[Decimal | None] = mapped_column(DECIMAL(5, 2))
+    confidence_q10: Mapped[Decimal | None] = mapped_column(DECIMAL(5, 2))
+    confidence_q90: Mapped[Decimal | None] = mapped_column(DECIMAL(5, 2))
     horizon_hours: Mapped[int | None] = mapped_column(Integer)
     model_version: Mapped[str | None] = mapped_column(String(50))
     shap_values: Mapped[dict[str, object] | None] = mapped_column(JSONB)
@@ -345,5 +359,5 @@ class PipelineRun(Base):
     metadata_json: Mapped[dict[str, object] | None] = mapped_column("metadata", JSONB)
 
     __table_args__ = (
-        Index("ix_pipeline_runs_metadata_gin", "metadata_json", postgresql_using="gin"),
+        Index("ix_pipeline_runs_metadata_gin", "metadata", postgresql_using="gin"),
     )

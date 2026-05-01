@@ -6,8 +6,14 @@ and model monitoring.
 
 from __future__ import annotations
 
-import asyncio
+import sys
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+# Add project root to Python path for imports
+project_root = Path(__file__).parent.parent.parent
+if str(project_root) not in sys.path:
+    sys.path.insert(0, str(project_root))
 
 import pandas as pd
 import plotly.express as px
@@ -15,7 +21,10 @@ import plotly.graph_objects as go
 import streamlit as st
 from streamlit_autorefresh import st_autorefresh
 
-from src.dashboard.api_client import UEIPApiClient
+# Use synchronous HTTP client
+import httpx
+
+API_BASE_URL = "http://localhost:8001"
 from src.dashboard.components import (
     EmotionRadar,
     GeospatialMap,
@@ -40,9 +49,12 @@ st.set_page_config(
     page_icon="🏙️",
 )
 
-# Initialize API client
-if "api_client" not in st.session_state:
-    st.session_state.api_client = UEIPApiClient()
+# Initialize sync HTTP client
+@st.cache_resource
+def get_http_client():
+    return httpx.Client(base_url=API_BASE_URL, timeout=30)
+
+client = get_http_client()
 
 # Session state for filters
 if "date_range" not in st.session_state:
@@ -51,59 +63,90 @@ if "date_range" not in st.session_state:
         datetime.now(timezone.utc),
     ]
 
+if "mood_error" not in st.session_state:
+    st.session_state.mood_error = None
 
-async def load_current_mood():
+if "predictions_error" not in st.session_state:
+    st.session_state.predictions_error = None
+
+if "history_error" not in st.session_state:
+    st.session_state.history_error = None
+
+if "spatial_error" not in st.session_state:
+    st.session_state.spatial_error = None
+
+if "topics_error" not in st.session_state:
+    st.session_state.topics_error = None
+
+if "timeline_error" not in st.session_state:
+    st.session_state.timeline_error = None
+
+
+def load_current_mood():
     """Load current mood data."""
     try:
-        return await st.session_state.api_client.get_current_mood()
+        r = client.get("/mood/current")
+        return r.json() if r.status_code == 200 else None
     except Exception as e:
+        st.session_state.mood_error = str(e)
         return None
 
 
-async def load_predictions():
+def load_predictions():
     """Load prediction data."""
     try:
-        return await st.session_state.api_client.get_prediction(horizon_hours=72)
-    except Exception:
+        r = client.get("/prediction/latest")
+        return r.json() if r.status_code == 200 else None
+    except Exception as e:
+        st.session_state.predictions_error = str(e)
         return None
 
 
-async def load_history(hours: int = 24):
+def load_history(hours: int = 24, granularity: str = "hourly"):
     """Load mood history."""
     try:
-        return await st.session_state.api_client.get_mood_history(hours=hours)
-    except Exception:
+        r = client.get(f"/mood/history?hours={hours}&granularity={granularity}")
+        return r.json() if r.status_code == 200 else None
+    except Exception as e:
+        st.session_state.history_error = str(e)
         return None
 
 
-async def load_spatial():
+def load_spatial():
     """Load spatial data."""
     try:
-        return await st.session_state.api_client.get_spatial_mood()
-    except Exception:
+        r = client.get("/mood/spatial")
+        return r.json() if r.status_code == 200 else None
+    except Exception as e:
+        st.session_state.spatial_error = str(e)
         return None
 
 
-async def load_topics():
+def load_topics():
     """Load active topics."""
     try:
-        return await st.session_state.api_client.get_active_topics()
-    except Exception:
+        r = client.get("/mood/topics")
+        return r.json() if r.status_code == 200 else []
+    except Exception as e:
+        st.session_state.topics_error = str(e)
         return []
 
 
-async def load_timeline():
+def load_timeline():
     """Load timeline data."""
     try:
-        return await st.session_state.api_client.get_mood_timeline()
-    except Exception:
+        r = client.get("/mood/timeline")
+        return r.json() if r.status_code == 200 else []
+    except Exception as e:
+        st.session_state.timeline_error = str(e)
         return []
 
 
-async def check_api_health():
+def check_api_health():
     """Check API health status."""
     try:
-        return await st.session_state.api_client.is_api_healthy()
+        r = client.get("/health")
+        return r.status_code == 200
     except Exception:
         return False
 
@@ -128,16 +171,16 @@ if pages[selected_page] == "dashboard":
 
     st.title("🏙️ Urban Emotional Intelligence Platform")
 
-    is_healthy = asyncio.run(check_api_health())
+    is_healthy = check_api_health()
     if not is_healthy:
         st.error("⚠️ Data pipeline disrupted — showing last available data")
 
     with st.spinner("Memuat data..."):
-        mood_data = asyncio.run(load_current_mood())
-        timeline_data = asyncio.run(load_timeline())
-        predictions_data = asyncio.run(load_predictions())
-        spatial_data = asyncio.run(load_spatial())
-        topics_data = asyncio.run(load_topics())
+        mood_data = load_current_mood()
+        timeline_data = load_timeline()
+        predictions_data = load_predictions()
+        spatial_data = load_spatial()
+        topics_data = load_topics()
 
     if mood_data:
         current_time = format_wib(datetime.now(timezone.utc))
@@ -215,7 +258,8 @@ if pages[selected_page] == "dashboard":
                 if best:
                     st.metric("Best Flow", best[0])
     else:
-        st.error("Unable to load mood data. Please check API connection.")
+        error_msg = st.session_state.get('mood_error', 'Unknown error')
+        st.error(f"Unable to load mood data: {error_msg[:100]}")
 
 
 # === PAGE 2: PREDICTION ===
@@ -223,8 +267,8 @@ elif pages[selected_page] == "prediction":
     st.title("📈 72-Hour City Mood Forecast")
 
     with st.spinner("Loading predictions..."):
-        predictions_data = asyncio.run(load_predictions())
-        history_data = asyncio.run(load_history(hours=24))
+        predictions_data = load_predictions()
+        history_data = load_history(hours=24)
 
     if predictions_data:
         predictions = predictions_data.get("predictions", [])
@@ -245,7 +289,8 @@ elif pages[selected_page] == "prediction":
         csv = pd.DataFrame(predictions).to_csv(index=False)
         st.download_button("Download Predictions CSV", csv, "mood_predictions.csv", "text/csv")
     else:
-        st.error("Unable to load predictions")
+        error_msg = st.session_state.get('predictions_error', 'Unknown error')
+        st.error(f"Unable to load predictions: {error_msg[:100]}")
 
 
 # === PAGE 3: HISTORY ===
@@ -265,7 +310,7 @@ elif pages[selected_page] == "history":
     hours = min(int((date_range[1] - date_range[0]).total_seconds() / 3600), 720) if len(date_range) == 2 else 24
 
     with st.spinner("Loading historical data..."):
-        history_data = asyncio.run(load_history(hours=hours, granularity=granularity.lower()))
+        history_data = load_history(hours=hours, granularity=granularity.lower())
 
     if history_data:
         data_points = history_data.get("data_points", [])
@@ -280,7 +325,8 @@ elif pages[selected_page] == "history":
         csv = pd.DataFrame(data_points).to_csv(index=False)
         st.download_button("Download Historical Data CSV", csv, "mood_history.csv", "text/csv")
     else:
-        st.error("Unable to load historical data")
+        error_msg = st.session_state.get('history_error', 'Unknown error')
+        st.error(f"Unable to load historical data: {error_msg[:100]}")
 
 
 # === PAGE 4: MONITORING ===

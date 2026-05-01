@@ -37,62 +37,80 @@ class PredictionChart:
                 subplot_titles=("72-Hour Mood Forecast", "Top 5 Feature Importance"),
             )
         else:
-            fig = go.Figure()
+            # Always use subplots even without feature importance to avoid row/col errors
+            fig = make_subplots(
+                rows=1, cols=1,
+                subplot_titles=("72-Hour Mood Forecast",),
+            )
 
         # Historical data (last 24h)
-        if historical:
+        if historical and len(historical) > 0:
             df_hist = pd.DataFrame(historical)
-            if "scored_at" in df_hist.columns:
-                df_hist["scored_at"] = pd.to_datetime(df_hist["scored_at"])
-
-                fig.add_trace(go.Scatter(
-                    x=df_hist["scored_at"],
-                    y=df_hist["overall_score"],
-                    mode="lines",
-                    name="Historical (24h)",
-                    line={"color": "#008080", "width": 2},
-                    hovertemplate="%{y:.1f}<br>%{x|%H:%M}<extra>Historical</extra>",
-                ), row=1, col=1)
+            if "scored_at" in df_hist.columns and not df_hist.empty:
+                df_hist["scored_at"] = pd.to_datetime(df_hist["scored_at"], errors="coerce")
+                df_hist = df_hist.dropna(subset=["scored_at", "overall_score"])
+                
+                if not df_hist.empty:
+                    fig.add_trace(go.Scatter(
+                        x=df_hist["scored_at"].tolist(),
+                        y=df_hist["overall_score"].tolist(),
+                        mode="lines",
+                        name="Historical (24h)",
+                        line={"color": "#008080", "width": 2},
+                        hovertemplate="%{y:.1f}<br>%{x|%H:%M}<extra>Historical</extra>",
+                    ), row=1, col=1)
 
         # Prediction data
-        if predictions:
+        target_hours = None
+        if predictions and len(predictions) > 0:
             df_pred = pd.DataFrame(predictions)
-            if "target_hour" in df_pred.columns:
-                df_pred["target_hour"] = pd.to_datetime(df_pred["target_hour"])
+            required_cols = ["target_hour", "point_estimate", "confidence_lower_80", 
+                           "confidence_upper_80", "confidence_lower_95", "confidence_upper_95"]
+            
+            if all(col in df_pred.columns for col in required_cols) and not df_pred.empty:
+                df_pred["target_hour"] = pd.to_datetime(df_pred["target_hour"], errors="coerce")
+                df_pred = df_pred.dropna(subset=["target_hour", "point_estimate",
+                                                "confidence_lower_80", "confidence_upper_80",
+                                                "confidence_lower_95", "confidence_upper_95"])
+                
+                if not df_pred.empty:
+                    # Convert timestamps to strings for plotly to avoid pandas 2.0+ issues
+                    target_hours = df_pred["target_hour"].dt.strftime("%Y-%m-%d %H:%M:%S").tolist()
+                    target_hours_rev = target_hours[::-1]
+                    
+                    # 95% CI (lighter)
+                    fig.add_trace(go.Scatter(
+                        x=target_hours + target_hours_rev,
+                        y=df_pred["confidence_upper_95"].tolist() + df_pred["confidence_lower_95"].tolist()[::-1],
+                        fill="toself",
+                        fillcolor="rgba(128, 0, 128, 0.1)",
+                        line={"color": "rgba(255,255,255,0)"},
+                        name="95% CI",
+                        hoverinfo="skip",
+                        showlegend=True,
+                    ), row=1, col=1)
 
-                # 95% CI (lighter)
-                fig.add_trace(go.Scatter(
-                    x=df_pred["target_hour"].tolist() + df_pred["target_hour"].tolist()[::-1],
-                    y=df_pred["confidence_upper_95"].tolist() + df_pred["confidence_lower_95"].tolist()[::-1],
-                    fill="toself",
-                    fillcolor="rgba(128, 0, 128, 0.1)",
-                    line={"color": "rgba(255,255,255,0)"},
-                    name="95% CI",
-                    hoverinfo="skip",
-                    showlegend=True,
-                ), row=1, col=1)
+                    # 80% CI
+                    fig.add_trace(go.Scatter(
+                        x=target_hours + target_hours_rev,
+                        y=df_pred["confidence_upper_80"].tolist() + df_pred["confidence_lower_80"].tolist()[::-1],
+                        fill="toself",
+                        fillcolor="rgba(128, 0, 128, 0.2)",
+                        line={"color": "rgba(255,255,255,0)"},
+                        name="80% CI",
+                        hoverinfo="skip",
+                    ), row=1, col=1)
 
-                # 80% CI
-                fig.add_trace(go.Scatter(
-                    x=df_pred["target_hour"].tolist() + df_pred["target_hour"].tolist()[::-1],
-                    y=df_pred["confidence_upper_80"].tolist() + df_pred["confidence_lower_80"].tolist()[::-1],
-                    fill="toself",
-                    fillcolor="rgba(128, 0, 128, 0.2)",
-                    line={"color": "rgba(255,255,255,0)"},
-                    name="80% CI",
-                    hoverinfo="skip",
-                ), row=1, col=1)
-
-                # Median prediction
-                fig.add_trace(go.Scatter(
-                    x=df_pred["target_hour"],
-                    y=df_pred["point_estimate"],
-                    mode="lines+markers",
-                    name="Prediction (median)",
-                    line={"color": "purple", "width": 2, "dash": "dash"},
-                    marker={"size": 4},
-                    hovertemplate="%{y:.1f}<br>%{x|%H:%M %d %b}<extra>Prediction</extra>",
-                ), row=1, col=1)
+                    # Median prediction
+                    fig.add_trace(go.Scatter(
+                        x=target_hours,
+                        y=df_pred["point_estimate"].tolist(),
+                        mode="lines+markers",
+                        name="Prediction (median)",
+                        line={"color": "purple", "width": 2, "dash": "dash"},
+                        marker={"size": 4},
+                        hovertemplate="%{y:.1f}<br>%{x|%H:%M %d %b}<extra>Prediction</extra>",
+                    ), row=1, col=1)
 
         # Stress level zones (background)
         fig.add_hrect(y0=0, y1=35, line_width=0, fillcolor="red", opacity=0.1, row=1, col=1)
@@ -101,11 +119,7 @@ class PredictionChart:
         fig.add_hrect(y0=55, y1=65, line_width=0, fillcolor="lightgreen", opacity=0.1, row=1, col=1)
         fig.add_hrect(y0=65, y1=100, line_width=0, fillcolor="green", opacity=0.1, row=1, col=1)
 
-        # Vertical NOW line
-        if historical and predictions:
-            now = pd.to_datetime(predictions[0]["target_hour"]) if predictions else None
-            if now:
-                fig.add_vline(x=now, line_dash="dash", line_color="black", annotation_text="NOW", row=1, col=1)
+        # Vertical NOW line - skipped to avoid plotly string timestamp issues
 
         # Feature importance bar chart
         if feature_importance:

@@ -9,8 +9,12 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
+from dotenv import load_dotenv
 from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Load .env file into os.environ before any config resolution
+load_dotenv()
 
 ENV_PATTERN = re.compile(r"\$\{([^}]+)\}")
 DEFAULT_CONFIG_PATH = Path("configs/config.yaml")
@@ -285,6 +289,16 @@ class Settings(BaseSettings):
     def redis_url(self) -> str:
         """Build the Redis connection URL."""
         return f"redis://{self.redis_host}:{self.redis_port}/0"
+
+    @property
+    def debug(self) -> bool:
+        """Return True if running in development mode."""
+        return self.app_env == "development"
+
+    @property
+    def cors_origins(self) -> list[str]:
+        """Return allowed CORS origins."""
+        return ["*"] if self.debug else []
 
 
 def _resolve_value(value: object) -> object:

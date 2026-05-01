@@ -49,20 +49,26 @@ async def get_current_mood(response: Response, db: Annotated[AsyncSession, Depen
         mood_data = json.loads(cache_raw) if cache_raw else None
 
         if not mood_data:
-            stmt = select(MoodScore).order_by(desc(MoodScore.computed_at)).limit(1)
+            stmt = select(MoodScore).order_by(desc(MoodScore.scored_at)).limit(1)
             result = await db.execute(stmt)
             mood_record = result.scalar_one_or_none()
             if not mood_record:
                 raise HTTPException(status_code=404, detail="No mood data available")
             mood_data = {
-                "scored_at": mood_record.computed_at.isoformat(),
-                "overall_score": mood_record.overall_score,
-                "anxiety_score": mood_record.anxiety_score,
-                "joy_score": mood_record.joy_score,
-                "frustration_score": mood_record.frustration_score,
-                "fatigue_score": mood_record.fatigue_score,
-                "anger_score": mood_record.anger_score,
-                "signal_contributions": mood_record.raw_weights or {},
+                "scored_at": mood_record.scored_at.isoformat(),
+                "overall_score": float(mood_record.overall_score) if mood_record.overall_score else 50.0,
+                "anxiety_score": float(mood_record.anxiety_score) if mood_record.anxiety_score else 50.0,
+                "joy_score": float(mood_record.joy_score) if mood_record.joy_score else 50.0,
+                "frustration_score": float(mood_record.frustration_score) if mood_record.frustration_score else 50.0,
+                "fatigue_score": float(mood_record.fatigue_score) if mood_record.fatigue_score else 50.0,
+                "anger_score": float(mood_record.anger_score) if mood_record.anger_score else 50.0,
+                "signal_contributions": {
+                    "weather": {"direction": "neutral", "magnitude_pct": float(mood_record.weather_contribution or 0)},
+                    "traffic": {"direction": "neutral", "magnitude_pct": float(mood_record.traffic_contribution or 0)},
+                    "social": {"direction": "neutral", "magnitude_pct": float(mood_record.social_contribution or 0)},
+                    "news": {"direction": "neutral", "magnitude_pct": float(mood_record.news_contribution or 0)},
+                    "events": {"direction": "neutral", "magnitude_pct": float(mood_record.events_contribution or 0)},
+                },
                 "contributing_factors": mood_record.contributing_factors or [],
                 "narrative": "Data available",
                 "is_anomaly": False,
@@ -121,8 +127,8 @@ async def get_current_mood(response: Response, db: Annotated[AsyncSession, Depen
     except HTTPException:
         raise
     except Exception as e:
-        LOGGER.exception("Failed to get current mood")
-        raise HTTPException(status_code=500, detail="Internal server error")
+        LOGGER.exception(f"Failed to get current mood: {type(e).__name__}: {e}")
+        raise HTTPException(status_code=500, detail=f"Internal server error: {type(e).__name__}: {str(e)[:100]}")
 
 
 @router.get("/history", response_model=MoodHistoryResponse)
@@ -135,9 +141,9 @@ async def get_mood_history(
     from_time = to_time - timedelta(hours=request.hours)
 
     stmt = select(MoodScore).where(
-        MoodScore.computed_at >= from_time,
-        MoodScore.computed_at <= to_time,
-    ).order_by(MoodScore.computed_at)
+        MoodScore.scored_at >= from_time,
+        MoodScore.scored_at <= to_time,
+    ).order_by(MoodScore.scored_at)
 
     result = await db.execute(stmt)
     records = result.scalars().all()
@@ -145,7 +151,7 @@ async def get_mood_history(
     if request.granularity == "daily":
         daily_data = {}
         for r in records:
-            day = r.computed_at.date()
+            day = r.scored_at.date()
             if day not in daily_data:
                 daily_data[day] = []
             daily_data[day].append(r.overall_score)
@@ -161,7 +167,7 @@ async def get_mood_history(
     else:
         data_points = [
             HourlyMoodResponse(
-                scored_at=r.computed_at,
+                scored_at=r.scored_at,
                 overall_score=r.overall_score,
                 anxiety_score=r.anxiety_score,
                 joy_score=r.joy_score,
@@ -214,15 +220,15 @@ async def get_mood_timeline(db: Annotated[AsyncSession, Depends(get_db)]) -> lis
     from_time = to_time - timedelta(hours=24)
 
     stmt = select(MoodScore).where(
-        MoodScore.computed_at >= from_time,
-    ).order_by(MoodScore.computed_at)
+        MoodScore.scored_at >= from_time,
+    ).order_by(MoodScore.scored_at)
 
     result = await db.execute(stmt)
     records = result.scalars().all()
 
     return [
         HourlyMoodResponse(
-            scored_at=r.computed_at,
+            scored_at=r.scored_at,
             overall_score=r.overall_score,
             anxiety_score=r.anxiety_score,
             joy_score=r.joy_score,
@@ -245,57 +251,61 @@ async def get_spatial_mood(db: Annotated[AsyncSession, Depends(get_db)]) -> Spat
         except Exception:
             pass
 
-    stmt = select(TrafficReading).order_by(desc(TrafficReading.recorded_at))
-    result = await db.execute(stmt)
-    records = result.scalars().all()
+    try:
+        stmt = select(TrafficReading).order_by(desc(TrafficReading.recorded_at))
+        result = await db.execute(stmt)
+        records = result.scalars().all()
 
-    # Group by district, get latest per district
-    district_data = {}
-    for r in records:
-        if r.district_id not in district_data:
-            district_data[r.district_id] = r
+        # Group by district, get latest per district
+        district_data = {}
+        for r in records:
+            if r.district_id not in district_data:
+                district_data[r.district_id] = r
 
-    def _category(idx: float) -> str:
-        if idx < 0.2:
-            return "free_flow"
-        elif idx < 0.4:
-            return "light"
-        elif idx < 0.6:
-            return "moderate"
-        elif idx < 0.8:
-            return "heavy"
-        else:
-            return "standstill"
+        def _category(idx: float) -> str:
+            if idx < 0.2:
+                return "free_flow"
+            elif idx < 0.4:
+                return "light"
+            elif idx < 0.6:
+                return "moderate"
+            elif idx < 0.8:
+                return "heavy"
+            else:
+                return "standstill"
 
-    districts = [
-        DistrictMoodResponse(
-            district_id=r.district_id,
-            district_name=r.district_name or r.district_id,
-            lat=r.latitude or -6.2,
-            lon=r.longitude or 106.8,
-            congestion_index=float(r.congestion_index) if r.congestion_index else 0.0,
-            congestion_category=_category(float(r.congestion_index) if r.congestion_index else 0.0),
-            recorded_at=r.recorded_at,
+        districts = [
+            DistrictMoodResponse(
+                district_id=r.district_id,
+                district_name=r.district_name or r.district_id,
+                lat=float(r.lat) if r.lat else -6.2,
+                lon=float(r.lon) if r.lon else 106.8,
+                congestion_index=float(r.congestion_index) if r.congestion_index else 0.0,
+                congestion_category=_category(float(r.congestion_index) if r.congestion_index else 0.0),
+                recorded_at=r.recorded_at,
+            )
+            for r in district_data.values()
+        ]
+
+        sorted_by_congestion = sorted(districts, key=lambda d: d.congestion_index, reverse=True)
+        worst = [d.district_name for d in sorted_by_congestion[:5]]
+        best = [d.district_name for d in sorted_by_congestion[-5:]]
+
+        city_index = sum(d.congestion_index for d in districts) / len(districts) if districts else 0.0
+
+        response = SpatialMoodResponse(
+            recorded_at=datetime.now(timezone.utc),
+            districts=districts,
+            city_congestion_index=city_index,
+            worst_districts=worst,
+            best_districts=best,
         )
-        for r in district_data.values()
-    ]
 
-    sorted_by_congestion = sorted(districts, key=lambda d: d.congestion_index, reverse=True)
-    worst = [d.district_name for d in sorted_by_congestion[:5]]
-    best = [d.district_name for d in sorted_by_congestion[-5:]]
-
-    city_index = sum(d.congestion_index for d in districts) / len(districts) if districts else 0.0
-
-    response = SpatialMoodResponse(
-        recorded_at=datetime.now(timezone.utc),
-        districts=districts,
-        city_congestion_index=city_index,
-        worst_districts=worst,
-        best_districts=best,
-    )
-
-    await db_manager.redis.setex("ueip:spatial_mood", 900, response.model_dump_json())
-    return response
+        await db_manager.redis.setex("ueip:spatial_mood", 900, response.model_dump_json())
+        return response
+    except Exception as e:
+        LOGGER.exception(f"Failed to get spatial mood: {e}")
+        raise HTTPException(status_code=500, detail=f"Spatial data error: {str(e)[:100]}")
 
 
 @router.get("/topics", response_model=list[TopicResponse])

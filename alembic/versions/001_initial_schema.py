@@ -34,6 +34,11 @@ def _create_hypertable(table_name: str, partition_column: str) -> None:
 def _add_compression_policy(table_name: str) -> None:
     op.execute(
         sa.text(
+            f"ALTER TABLE {table_name} SET (timescaledb.compress, timescaledb.compress_segmentby = 'id')",
+        ),
+    )
+    op.execute(
+        sa.text(
             f"SELECT add_compression_policy('{table_name}', INTERVAL '7 days', if_not_exists => TRUE)",
         ),
     )
@@ -53,7 +58,7 @@ def upgrade() -> None:
 
     op.create_table(
         "raw_tweets",
-        sa.Column("id", UUID, primary_key=True, server_default=sa.text("gen_random_uuid()")),
+        sa.Column("id", UUID, nullable=False, server_default=sa.text("gen_random_uuid()")),
         sa.Column("tweet_id", sa.String(length=30), nullable=False),
         sa.Column("text", sa.Text(), nullable=False),
         sa.Column("cleaned_text", sa.Text()),
@@ -69,13 +74,15 @@ def upgrade() -> None:
         sa.Column("created_at", TIMESTAMPTZ, nullable=False),
         sa.Column("keywords_matched", postgresql.ARRAY(sa.String())),
         sa.Column("raw_json", JSONB),
-        sa.UniqueConstraint("tweet_id", name="uq_raw_tweets_tweet_id"),
+        sa.PrimaryKeyConstraint("id", "collected_at", name="pk_raw_tweets"),
+        sa.UniqueConstraint("tweet_id", "collected_at", name="uq_raw_tweets_tweet_id_collected_at"),
     )
 
     op.create_table(
         "weather_readings",
-        sa.Column("id", UUID, primary_key=True),
+        sa.Column("id", UUID, nullable=False),
         sa.Column("recorded_at", TIMESTAMPTZ, nullable=False),
+        sa.PrimaryKeyConstraint("id", "recorded_at", name="pk_weather_readings"),
         sa.Column("temp_celsius", sa.Numeric(5, 2)),
         sa.Column("feels_like_celsius", sa.Numeric(5, 2)),
         sa.Column("humidity_pct", sa.Numeric(5, 2)),
@@ -94,8 +101,9 @@ def upgrade() -> None:
 
     op.create_table(
         "traffic_readings",
-        sa.Column("id", UUID, primary_key=True),
+        sa.Column("id", UUID, nullable=False),
         sa.Column("recorded_at", TIMESTAMPTZ, nullable=False),
+        sa.PrimaryKeyConstraint("id", "recorded_at", name="pk_traffic_readings"),
         sa.Column("district_id", sa.String(length=50), nullable=False),
         sa.Column("district_name", sa.String(length=100)),
         sa.Column("congestion_index", sa.Numeric(5, 4)),
@@ -110,8 +118,9 @@ def upgrade() -> None:
 
     op.create_table(
         "news_articles",
-        sa.Column("id", UUID, primary_key=True),
+        sa.Column("id", UUID, nullable=False),
         sa.Column("article_id", sa.String(length=64), nullable=False),
+        sa.PrimaryKeyConstraint("id", "published_at", name="pk_news_articles"),
         sa.Column("title", sa.Text(), nullable=False),
         sa.Column("description", sa.Text()),
         sa.Column("content", sa.Text()),
@@ -124,7 +133,7 @@ def upgrade() -> None:
         sa.Column("category", sa.String(length=50)),
         sa.Column("keywords", postgresql.ARRAY(sa.String())),
         sa.Column("raw_json", JSONB),
-        sa.UniqueConstraint("article_id", name="uq_news_articles_article_id"),
+        sa.UniqueConstraint("article_id", "published_at", name="uq_news_articles_article_id_published_at"),
     )
 
     op.create_table(
@@ -148,7 +157,7 @@ def upgrade() -> None:
 
     op.create_table(
         "sentiment_results",
-        sa.Column("id", UUID, primary_key=True),
+        sa.Column("id", UUID, nullable=False),
         sa.Column("source_type", sa.String(length=20), nullable=False),
         sa.Column("source_id", UUID, nullable=False),
         sa.Column("analyzed_at", TIMESTAMPTZ, nullable=False),
@@ -157,17 +166,19 @@ def upgrade() -> None:
         sa.Column("all_scores", JSONB),
         sa.Column("model_version", sa.String(length=50)),
         sa.Column("processing_time_ms", sa.Integer()),
+        sa.PrimaryKeyConstraint("id", "analyzed_at", name="pk_sentiment_results"),
     )
 
     op.create_table(
         "topic_assignments",
-        sa.Column("id", UUID, primary_key=True),
+        sa.Column("id", UUID, nullable=False),
         sa.Column("source_type", sa.String(length=20), nullable=False),
         sa.Column("source_id", UUID, nullable=False),
         sa.Column("topic_id", sa.Integer(), nullable=False),
         sa.Column("topic_label", sa.String(length=200)),
         sa.Column("topic_probability", sa.Numeric(6, 5)),
         sa.Column("analyzed_at", TIMESTAMPTZ, nullable=False, server_default=sa.text("now()")),
+        sa.PrimaryKeyConstraint("id", "analyzed_at", name="pk_topic_assignments"),
     )
 
     op.create_table(
@@ -205,11 +216,14 @@ def upgrade() -> None:
         sa.Column("predicted_frustration", sa.Numeric(5, 2)),
         sa.Column("confidence_lower", sa.Numeric(5, 2)),
         sa.Column("confidence_upper", sa.Numeric(5, 2)),
+        sa.Column("confidence_q10", sa.Numeric(5, 2)),
+        sa.Column("confidence_q90", sa.Numeric(5, 2)),
         sa.Column("horizon_hours", sa.Integer()),
         sa.Column("model_version", sa.String(length=50)),
         sa.Column("shap_values", JSONB),
+        sa.Column("feature_importance", JSONB),
         sa.Column("actual_score", sa.Numeric(5, 2)),
-        sa.Column("mae", sa.Numeric(5, 4)),
+        sa.Column("mae", sa.Numeric(8, 4)),
         sa.PrimaryKeyConstraint("id", "prediction_made_at", name="pk_mood_predictions"),
     )
 

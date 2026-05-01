@@ -37,10 +37,7 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
     """
     db_manager = get_database_manager()
     async with db_manager.get_db_session() as session:
-        try:
-            yield session
-        finally:
-            await session.close()
+        yield session
 
 
 async def get_redis() -> Any:

@@ -69,40 +69,32 @@ class DatabaseManager:
 
     @asynccontextmanager
     async def get_db_session(self):
-        """Yield an async SQLAlchemy session with retry and rollback handling."""
-        async for attempt in AsyncRetrying(
-            stop=stop_after_attempt(5),
-            wait=wait_exponential(multiplier=1, min=1, max=16),
-            retry=retry_if_exception_type(Exception),
-            reraise=True,
-        ):
-            with attempt:
-                started_at = perf_counter()
-                async with self.session_factory() as session:
-                    try:
-                        LOGGER.info(
-                            "opening database session",
-                            source="database",
-                            status="opening",
-                        )
-                        yield session
-                        await session.commit()
-                        LOGGER.info(
-                            "database session committed",
-                            source="database",
-                            status="success",
-                            duration_ms=int((perf_counter() - started_at) * 1000),
-                        )
-                        return
-                    except Exception:
-                        await session.rollback()
-                        LOGGER.exception(
-                            "database session rolled back",
-                            source="database",
-                            status="failed",
-                            duration_ms=int((perf_counter() - started_at) * 1000),
-                        )
-                        raise
+        """Yield an async SQLAlchemy session with rollback handling."""
+        started_at = perf_counter()
+        async with self.session_factory() as session:
+            try:
+                LOGGER.info(
+                    "opening database session",
+                    source="database",
+                    status="opening",
+                )
+                yield session
+                await session.commit()
+                LOGGER.info(
+                    "database session committed",
+                    source="database",
+                    status="success",
+                    duration_ms=int((perf_counter() - started_at) * 1000),
+                )
+            except Exception:
+                await session.rollback()
+                LOGGER.exception(
+                    "database session rolled back",
+                    source="database",
+                    status="failed",
+                    duration_ms=int((perf_counter() - started_at) * 1000),
+                )
+                raise
 
     async def ping(self) -> bool:
         """Perform health checks against PostgreSQL and Redis."""

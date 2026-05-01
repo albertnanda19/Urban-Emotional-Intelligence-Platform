@@ -63,10 +63,10 @@ class FactorResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     factor_name: str
-    factor_type: Literal["traffic", "weather", "social", "news", "event"]
-    direction: Literal["positive", "negative"]
-    magnitude: float = Field(ge=0, le=1, description="Importance score 0-1")
-    detail: str
+    factor_type: str = Field(default="traffic", description="Type of factor")
+    direction: str = Field(default="neutral", description="Direction of effect")
+    magnitude: float = Field(ge=0, le=1, default=0.5, description="Importance score 0-1")
+    detail: str = Field(default="")
 
 
 class CurrentMoodResponse(BaseModel):

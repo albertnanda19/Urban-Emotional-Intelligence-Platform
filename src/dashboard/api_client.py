@@ -21,7 +21,7 @@ class UEIPApiClient:
     This client handles all HTTP communication with the FastAPI backend.
     """
 
-    def __init__(self, base_url: str = "http://localhost:8000") -> None:
+    def __init__(self, base_url: str = "http://localhost:8001") -> None:
         """Initialize the API client.
 
         Args:
