@@ -1,0 +1,18 @@
+[2026-05-01T11:44:56.284+0700] {processor.py:161} INFO - Started process (PID=35986) to work on /Users/albert-dibimbing/Documents/Coding Repo/urban-emotional-intelligence-platform/ueip/airflow_home/dags/ueip_nlp_processing.py
+[2026-05-01T11:44:56.284+0700] {processor.py:830} INFO - Processing file /Users/albert-dibimbing/Documents/Coding Repo/urban-emotional-intelligence-platform/ueip/airflow_home/dags/ueip_nlp_processing.py for tasks to queue
+[2026-05-01T11:44:56.284+0700] {logging_mixin.py:188} INFO - [2026-05-01T11:44:56.284+0700] {dagbag.py:538} INFO - Filling up the DagBag from /Users/albert-dibimbing/Documents/Coding Repo/urban-emotional-intelligence-platform/ueip/airflow_home/dags/ueip_nlp_processing.py
+[2026-05-01T11:44:56.303+0700] {processor.py:840} INFO - DAG(s) 'ueip_nlp_processing' retrieved from /Users/albert-dibimbing/Documents/Coding Repo/urban-emotional-intelligence-platform/ueip/airflow_home/dags/ueip_nlp_processing.py
+[2026-05-01T11:44:56.483+0700] {logging_mixin.py:188} INFO - [2026-05-01T11:44:56.483+0700] {override.py:1769} INFO - Created Permission View: can edit on DAG:ueip_nlp_processing
+[2026-05-01T11:44:56.489+0700] {logging_mixin.py:188} INFO - [2026-05-01T11:44:56.489+0700] {override.py:1769} INFO - Created Permission View: can read on DAG:ueip_nlp_processing
+[2026-05-01T11:44:56.492+0700] {logging_mixin.py:188} INFO - [2026-05-01T11:44:56.492+0700] {override.py:1769} INFO - Created Permission View: can delete on DAG:ueip_nlp_processing
+[2026-05-01T11:44:56.492+0700] {logging_mixin.py:188} INFO - [2026-05-01T11:44:56.492+0700] {dag.py:3033} INFO - Sync 1 DAGs
+[2026-05-01T11:44:56.499+0700] {logging_mixin.py:188} INFO - [2026-05-01T11:44:56.499+0700] {dag.py:3055} INFO - Creating ORM DAG for ueip_nlp_processing
+[2026-05-01T11:44:56.503+0700] {logging_mixin.py:188} INFO - [2026-05-01T11:44:56.503+0700] {dag.py:3820} INFO - Setting next_dagrun for ueip_nlp_processing to 2026-05-01T03:00:00+00:00, run_after=2026-05-01T04:00:00+00:00
+[2026-05-01T11:44:56.518+0700] {processor.py:183} INFO - Processing /Users/albert-dibimbing/Documents/Coding Repo/urban-emotional-intelligence-platform/ueip/airflow_home/dags/ueip_nlp_processing.py took 0.235 seconds
+[2026-05-01T11:45:27.723+0700] {processor.py:161} INFO - Started process (PID=36947) to work on /Users/albert-dibimbing/Documents/Coding Repo/urban-emotional-intelligence-platform/ueip/airflow_home/dags/ueip_nlp_processing.py
+[2026-05-01T11:45:27.724+0700] {processor.py:830} INFO - Processing file /Users/albert-dibimbing/Documents/Coding Repo/urban-emotional-intelligence-platform/ueip/airflow_home/dags/ueip_nlp_processing.py for tasks to queue
+[2026-05-01T11:45:27.724+0700] {logging_mixin.py:188} INFO - [2026-05-01T11:45:27.724+0700] {dagbag.py:538} INFO - Filling up the DagBag from /Users/albert-dibimbing/Documents/Coding Repo/urban-emotional-intelligence-platform/ueip/airflow_home/dags/ueip_nlp_processing.py
+[2026-05-01T11:45:27.739+0700] {processor.py:840} INFO - DAG(s) 'ueip_nlp_processing' retrieved from /Users/albert-dibimbing/Documents/Coding Repo/urban-emotional-intelligence-platform/ueip/airflow_home/dags/ueip_nlp_processing.py
+[2026-05-01T11:45:27.809+0700] {logging_mixin.py:188} INFO - [2026-05-01T11:45:27.809+0700] {dag.py:3033} INFO - Sync 1 DAGs
+[2026-05-01T11:45:27.817+0700] {logging_mixin.py:188} INFO - [2026-05-01T11:45:27.817+0700] {dag.py:3820} INFO - Setting next_dagrun for ueip_nlp_processing to 2026-05-01T03:00:00+00:00, run_after=2026-05-01T04:00:00+00:00
+[2026-05-01T11:45:27.826+0700] {processor.py:183} INFO - Processing /Users/albert-dibimbing/Documents/Coding Repo/urban-emotional-intelligence-platform/ueip/airflow_home/dags/ueip_nlp_processing.py took 0.103 seconds

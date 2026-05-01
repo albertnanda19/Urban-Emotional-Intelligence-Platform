@@ -1,0 +1,18 @@
+[2026-05-01T11:44:52.398+0700] {processor.py:161} INFO - Started process (PID=35868) to work on /Users/albert-dibimbing/Documents/Coding Repo/urban-emotional-intelligence-platform/ueip/airflow_home/dags/ueip_model_retraining.py
+[2026-05-01T11:44:52.399+0700] {processor.py:830} INFO - Processing file /Users/albert-dibimbing/Documents/Coding Repo/urban-emotional-intelligence-platform/ueip/airflow_home/dags/ueip_model_retraining.py for tasks to queue
+[2026-05-01T11:44:52.399+0700] {logging_mixin.py:188} INFO - [2026-05-01T11:44:52.399+0700] {dagbag.py:538} INFO - Filling up the DagBag from /Users/albert-dibimbing/Documents/Coding Repo/urban-emotional-intelligence-platform/ueip/airflow_home/dags/ueip_model_retraining.py
+[2026-05-01T11:44:52.425+0700] {processor.py:840} INFO - DAG(s) 'ueip_model_retraining' retrieved from /Users/albert-dibimbing/Documents/Coding Repo/urban-emotional-intelligence-platform/ueip/airflow_home/dags/ueip_model_retraining.py
+[2026-05-01T11:44:52.663+0700] {logging_mixin.py:188} INFO - [2026-05-01T11:44:52.662+0700] {override.py:1769} INFO - Created Permission View: can delete on DAG:ueip_model_retraining
+[2026-05-01T11:44:52.686+0700] {logging_mixin.py:188} INFO - [2026-05-01T11:44:52.686+0700] {override.py:1769} INFO - Created Permission View: can edit on DAG:ueip_model_retraining
+[2026-05-01T11:44:52.689+0700] {logging_mixin.py:188} INFO - [2026-05-01T11:44:52.689+0700] {override.py:1769} INFO - Created Permission View: can read on DAG:ueip_model_retraining
+[2026-05-01T11:44:52.690+0700] {logging_mixin.py:188} INFO - [2026-05-01T11:44:52.689+0700] {dag.py:3033} INFO - Sync 1 DAGs
+[2026-05-01T11:44:52.702+0700] {logging_mixin.py:188} INFO - [2026-05-01T11:44:52.701+0700] {dag.py:3055} INFO - Creating ORM DAG for ueip_model_retraining
+[2026-05-01T11:44:52.709+0700] {logging_mixin.py:188} INFO - [2026-05-01T11:44:52.709+0700] {dag.py:3820} INFO - Setting next_dagrun for ueip_model_retraining to 2026-04-29T06:00:00+00:00, run_after=2026-04-30T06:00:00+00:00
+[2026-05-01T11:44:52.731+0700] {processor.py:183} INFO - Processing /Users/albert-dibimbing/Documents/Coding Repo/urban-emotional-intelligence-platform/ueip/airflow_home/dags/ueip_model_retraining.py took 0.334 seconds
+[2026-05-01T11:45:26.059+0700] {processor.py:161} INFO - Started process (PID=36902) to work on /Users/albert-dibimbing/Documents/Coding Repo/urban-emotional-intelligence-platform/ueip/airflow_home/dags/ueip_model_retraining.py
+[2026-05-01T11:45:26.059+0700] {processor.py:830} INFO - Processing file /Users/albert-dibimbing/Documents/Coding Repo/urban-emotional-intelligence-platform/ueip/airflow_home/dags/ueip_model_retraining.py for tasks to queue
+[2026-05-01T11:45:26.060+0700] {logging_mixin.py:188} INFO - [2026-05-01T11:45:26.060+0700] {dagbag.py:538} INFO - Filling up the DagBag from /Users/albert-dibimbing/Documents/Coding Repo/urban-emotional-intelligence-platform/ueip/airflow_home/dags/ueip_model_retraining.py
+[2026-05-01T11:45:26.077+0700] {processor.py:840} INFO - DAG(s) 'ueip_model_retraining' retrieved from /Users/albert-dibimbing/Documents/Coding Repo/urban-emotional-intelligence-platform/ueip/airflow_home/dags/ueip_model_retraining.py
+[2026-05-01T11:45:26.162+0700] {logging_mixin.py:188} INFO - [2026-05-01T11:45:26.162+0700] {dag.py:3033} INFO - Sync 1 DAGs
+[2026-05-01T11:45:26.170+0700] {logging_mixin.py:188} INFO - [2026-05-01T11:45:26.170+0700] {dag.py:3820} INFO - Setting next_dagrun for ueip_model_retraining to 2026-04-29T06:00:00+00:00, run_after=2026-04-30T06:00:00+00:00
+[2026-05-01T11:45:26.178+0700] {processor.py:183} INFO - Processing /Users/albert-dibimbing/Documents/Coding Repo/urban-emotional-intelligence-platform/ueip/airflow_home/dags/ueip_model_retraining.py took 0.120 seconds

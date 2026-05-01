@@ -1,0 +1,25 @@
+[2026-05-01T11:44:51.080+0700] {manager.py:469} INFO - Processing files using up to 1 processes at a time 
+[2026-05-01T11:44:51.081+0700] {manager.py:470} INFO - Process each file at most once every 30 seconds
+[2026-05-01T11:44:51.081+0700] {manager.py:471} INFO - Checking for new files in /Users/albert-dibimbing/Documents/Coding Repo/urban-emotional-intelligence-platform/ueip/airflow_home/dags every 300 seconds
+[2026-05-01T11:44:51.081+0700] {manager.py:738} INFO - Searching for files in /Users/albert-dibimbing/Documents/Coding Repo/urban-emotional-intelligence-platform/ueip/airflow_home/dags
+[2026-05-01T11:44:51.083+0700] {manager.py:741} INFO - There are 3 files in /Users/albert-dibimbing/Documents/Coding Repo/urban-emotional-intelligence-platform/ueip/airflow_home/dags
+[2026-05-01T11:44:54.067+0700] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                                                                                                                            PID    Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-----------------------------------------------------------------------------------------------------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/Users/albert-dibimbing/Documents/Coding Repo/urban-emotional-intelligence-platform/ueip/airflow_home/dags/ueip_nlp_processing.py                             0           0
+/Users/albert-dibimbing/Documents/Coding Repo/urban-emotional-intelligence-platform/ueip/airflow_home/dags/ueip_ingestion.py                                  0           0
+/Users/albert-dibimbing/Documents/Coding Repo/urban-emotional-intelligence-platform/ueip/airflow_home/dags/ueip_model_retraining.py                           1           0  2.84s           2026-05-01T04:44:54
+================================================================================
+[2026-05-01T11:45:26.361+0700] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                                                                                                                            PID    Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-----------------------------------------------------------------------------------------------------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/Users/albert-dibimbing/Documents/Coding Repo/urban-emotional-intelligence-platform/ueip/airflow_home/dags/ueip_nlp_processing.py                             1           0  1.70s           2026-05-01T04:44:56
+/Users/albert-dibimbing/Documents/Coding Repo/urban-emotional-intelligence-platform/ueip/airflow_home/dags/ueip_ingestion.py                                  1           0  1.01s           2026-05-01T04:44:58
+/Users/albert-dibimbing/Documents/Coding Repo/urban-emotional-intelligence-platform/ueip/airflow_home/dags/ueip_model_retraining.py                           1           0  1.33s           2026-05-01T04:45:26
+================================================================================
